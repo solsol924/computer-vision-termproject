@@ -1,0 +1,8 @@
+joblib==1.6.0
+mediapipe==1.2.3
+numpy==2.3.5
+opencv-contrib-python==5.0.0.93
+scikit-learn==1.9.1
+scipy==1.18.1
+torch==2.15.0
+websockets==16.0

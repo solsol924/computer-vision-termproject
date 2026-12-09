@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>뽀득퀘스트</title>
+<link rel="preload" href="fonts/Jua-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<style>
+  @font-face {
+    font-family: "Jua"; src: url("fonts/Jua-Regular.ttf") format("truetype");
+    font-style: normal; font-weight: 400; font-display: swap;
+  }
+  :root {
+    --bg: #e8f7ff; --bg2: #c9ecff; --ink: #1d3557; --muted: #5c7a99; --card: #fff;
+    --accent: #2a9df4; --good: #2bb673; --warn: #f4a62a; --bad: #ef5b5b;
+    --line: #dfedf6; --shadow: 0 6px 0 rgba(29, 53, 87, .12);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: "Jua", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    color: var(--ink);
+    background: radial-gradient(circle at 20% 10%, #fff 0, var(--bg) 40%, var(--bg2) 100%);
+  }
+  .bubbles { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+  header, .screen { position: relative; z-index: 1; }
+  .bubbles span {
+    position: fixed; bottom: -60px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #fff, rgba(255,255,255,.35) 60%, rgba(255,255,255,.1));
+    border: 2px solid rgba(255,255,255,.7); animation: rise linear infinite; pointer-events: none;
+  }
+  @keyframes rise { to { transform: translateY(-115vh) translateX(30px); opacity: .2; } }
+
+  header {
+    max-width: 1360px; margin: auto; display: flex; align-items: center; justify-content: space-between;
+    min-height: 77px; padding: 12px clamp(16px, 4vw, 44px); gap: 12px;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: clamp(23px, 3vw, 32px); color: var(--accent); text-shadow: 0 3px 0 #fff; white-space: nowrap; }
+  .logo b { color: var(--ink); font-weight: inherit; }
+  .logo-mark { width: 48px; height: 48px; flex: none; }
+  .logo-mark svg { display: block; width: 100%; height: 100%; }
+  .meta { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  .clock { background: var(--card); padding: 5px 14px; border: 1px solid var(--line); border-radius: 999px; font-size: 22px; color: var(--ink); white-space: nowrap; }
+  .clock.low { background: var(--bad); border-color: var(--bad); color: white; }
+  .clock[hidden] { display: none; }
+  .conn { display: flex; align-items: center; gap: 7px; font-size: 16px; }
+  .conn i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: #a97859; }
+  .conn.on i { background: var(--good); }
+  .screen { display: none; margin: 0 auto; max-width: 1360px; }
+  .screen.show { display: flex; }
+
+  #idle { justify-content: center; padding: clamp(8px, 2vw, 22px) 16px 24px; }
+  .lobby { width: min(100%, 620px); background: var(--card); border: 1px solid var(--line); border-radius: 32px;
+    box-shadow: var(--shadow); padding: clamp(15px, 3.5vw, 30px); text-align: center; }
+  #idle h1 { margin: 0 0 13px; font-size: clamp(28px, 4.6vw, 45px); font-weight: normal; letter-spacing: normal; }
+  .idle-camera { width: min(100%, 420px); margin: auto; }
+  .camera-view {
+    position: relative; overflow: hidden; margin: 0; aspect-ratio: 4 / 3;
+    background: radial-gradient(ellipse at 50% 15%, #edfaff, #d4eaf8); border: 1px solid #c7e2f4; border-radius: 13px;
+  }
+  .camera-view canvas { display: block; width: 100%; height: 100%; }
+  .camera-placeholder { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 18px; }
+  .camera-view.live .camera-placeholder { display: none; }
+  .countdown { position: absolute; inset: 0; display: grid; place-items: center; background: #1d35576b; color: #fff3b3;
+    font-size: clamp(62px, 12vw, 108px); text-shadow: 0 4px 0 #1d3557; letter-spacing: -.06em; }
+  .countdown[hidden] { display: none; }
+  .hand-status { display: flex; justify-content: center; gap: 8px; margin: 12px 0 10px; }
+  .hand-status span { border: 1px solid var(--line); background: #f1f8fe; color: var(--muted); border-radius: 999px; padding: 4px 11px; font-size: 15px; }
+  .hand-status span.ready { border-color: #aed6bf; background: #e5f8ee; color: #226448; }
+  .ready-hint { margin: 0 0 10px; color: var(--muted); font-size: clamp(17px, 2.7vw, 22px); min-height: 1.5em; }
+  .ready-meter { display: flex; align-items: center; gap: 10px; width: min(100%, 420px); margin: auto; }
+  .ready-meter .track { flex: 1; height: 12px; border-radius: 99px; overflow: hidden; background: #e6eef5; }
+  #readyFill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #2a9df4, #80d6ff); transition: width .1s linear; }
+  #readyFill.empty { transition: none; }
+  #readyTime { font-size: 16px; color: var(--muted); min-width: 83px; text-align: right; white-space: nowrap; }
+  .demo-btn { font: inherit; color: #1872b3; background: #f0f8ff; border: 0; border-radius: 12px; padding: 5px 12px; margin-top: 13px; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #409781; outline-offset: 4px; }
+
+  #washing { gap: clamp(12px, 2.4vw, 28px); padding: 0 clamp(16px, 4vw, 44px) 24px; align-items: stretch; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 26px; box-shadow: var(--shadow); }
+  .left { min-width: 0; flex: .87; display: flex; flex-direction: column; gap: 12px; }
+  .camera-panel, .map-panel { padding: 12px 16px; }
+  .camera-head, .map-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .camera-head h3, .map-head h3 { font-size: 21px; font-weight: normal; margin: 0; }
+  .camera-head span { font-size: 15px; color: var(--muted); }
+  .wash-camera { width: min(100%, 350px, 39vh); margin: 0 auto; }
+  .map-head span { color: #ba4657; background: #ffe9ed; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+  .map-head b { font-weight: normal; }
+  .map-box { display: grid; place-items: center; min-width: 0; }
+  .map-box svg { display: block; width: min(100%, 490px, 67vh); height: auto; max-height: 35vh; }
+  .right { flex: 1.2; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: clamp(16px, 3vw, 32px); gap: 9px; text-align: center; }
+  .step-of { font-size: 18px; color: #fff; background: var(--accent); padding: 4px 12px; border-radius: 999px; }
+  .right h2 { font-size: clamp(28px, 4.3vw, 46px); margin: 1px 0 0; letter-spacing: normal; font-weight: normal; }
+  .right .hint { font-size: clamp(17px, 2.4vw, 22px); color: var(--muted); margin: 0; min-height: 1.35em; }
+  .scene { width: min(100%, 420px, 58vh); aspect-ratio: 300 / 260; border-radius: 18px; overflow: hidden; }
+  .scene svg { width: 100%; height: 100%; display: block; }
+  .scene.wrong { outline: 3px solid var(--warn); outline-offset: -3px; }
+  .tbar { width: min(100%, 420px); }
+  .tbar .track { height: 13px; background: #e6eef5; border-radius: 99px; overflow: hidden; }
+  .tbar .fill { height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .15s linear; }
+  .tline { font-size: 18px; color: var(--muted); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 10px); opacity: 0;
+    background: var(--good); color: #fff; font-size: 22px; padding: 10px 20px; border-radius: 99px;
+    box-shadow: var(--shadow); pointer-events: none; z-index: 6; transition: opacity .2s, transform .2s; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* 결과 */
+  #result { align-items: center; justify-content: center; padding: 0 28px 24px; }
+  .res { width: 100%; max-width: 1180px; display: grid; grid-template-columns: 360px 1fr; gap: 24px; padding: 26px 36px; }
+  .score-box { text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+  .score-box .title { font-size: 40px; white-space: nowrap; }
+  .score-box .title.fail { color: var(--bad); }
+  .score-box .stars { font-size: 56px; letter-spacing: 6px; color: #ffc93c; text-shadow: 0 3px 0 #e2a400; }
+  .score-box .stars .off { color: #dfe7ef; text-shadow: none; }
+  .score-box .total { font-size: 100px; line-height: 1; }
+  .score-box .total small { font-size: 32px; color: var(--muted); }
+  .score-box .msg { font-size: 24px; color: var(--accent); }
+  .rows { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+  .row { display: grid; grid-template-columns: 52px 1fr 150px 92px 76px; align-items: center; gap: 12px; font-size: 22px; white-space: nowrap; }
+  .row .ic { width: 52px; height: 45px; border-radius: 10px; overflow: hidden; display: block; background: #f3faff; }
+  .row .ic svg { width: 100%; height: 100%; display: block; }
+  .row .bar { height: 16px; background: #e6eef5; border-radius: 99px; overflow: hidden; }
+  .row .bar div { height: 100%; border-radius: 99px; width: 0; transition: width .8s ease-out; }
+  .row .pts { text-align: right; font-size: 20px; color: var(--muted); }
+  .tag { font-size: 16px; padding: 4px 8px; border-radius: 8px; color: #fff; text-align: center; }
+  .tag.done { background: var(--good); } .tag.short { background: var(--warn); } .tag.missing { background: var(--bad); }
+  .fail-map { display: none; }
+  .res.failed .fail-map { display: block; width: 100%; max-width: 270px; margin: 0 auto; }
+  .res.failed .total { font-size: 64px; }
+  .res.failed .score-box { gap: 2px; }
+  .advice { grid-column: 1 / -1; font-size: 24px; background: var(--bg); border-radius: 18px; padding: 12px 20px; }
+  .res-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 18px; }
+  .again { font: inherit; font-size: 22px; padding: 10px 24px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; cursor: pointer; box-shadow: var(--shadow); }
+  @media (max-width: 720px) {
+    #washing.show { flex-direction: column; }
+    .left { align-items: stretch; }
+    .camera-panel, .map-panel { padding: 9px; }
+    .camera-head h3, .map-head h3 { font-size: 16px; }
+    .camera-head span, .map-head span { font-size: 12px; }
+    .wash-camera { width: min(100%, 310px); }
+    .map-box svg { width: min(100%, 345px); }
+    .right { gap: 7px; }
+    .res { display: flex; flex-direction: column; padding: 18px; }
+    .row { gap: 7px; font-size: 15px; grid-template-columns: 28px 1fr 55px 47px 46px; white-space: normal; }
+    .row .ic { width: 28px; height: 26px; }
+    .row .pts, .tag { font-size: 13px; }
+    .advice { font-size: 17px; padding: 9px 12px; }
+  }
+  @media (max-width: 420px) {
+    header { min-height: 62px; }
+    .logo-mark { width: 36px; height: 36px; }
+    .conn { font-size: 12px; }
+    .clock { padding: 4px 8px; font-size: 17px; }
+    .camera-head, .map-head { flex-wrap: wrap; margin-bottom: 5px; gap: 3px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    .hand-map .map-germ.gone .body { opacity: 0; }
+  }
+  @media (max-width: 720px), (orientation: landscape) and (max-height: 540px) {
+    body { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh; height: 100dvh; min-height: 0; }
+    header { width: 100%; min-height: 0; padding: 5px 12px; }
+    .logo-mark { width: 32px; height: 32px; }
+    .meta { gap: 5px; }
+    .conn { font-size: 13px; }
+    .screen { width: 100%; min-width: 0; min-height: 0; }
+    #idle, #washing, #result { padding: 4px 8px 9px; }
+    #idle { align-items: start; overflow-y: auto; }
+    .lobby { padding: 12px; }
+    .idle-camera { width: min(100%, 420px, 53dvh); }
+    .camera-view canvas { object-fit: contain; }
+    #cameraButton { margin-top: 8px; }
+    #washing.show { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 7px; overflow-y: auto; }
+    #washing .left { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .left .panel { min-width: 0; padding: 7px; }
+    .wash-camera { width: min(100%, 23dvh); }
+    .map-box svg { width: 100%; max-height: 17dvh; }
+    .camera-head, .map-head { flex-wrap: wrap; gap: 3px; margin-bottom: 4px; }
+    .camera-head h3, .map-head h3 { font-size: 16px; }
+    .camera-head span, .map-head span { font-size: 13px; }
+    .right { display: grid; grid-template-rows: auto auto auto minmax(42px, 1fr) auto auto;
+      justify-items: center; justify-content: stretch; gap: 4px; padding: 9px; min-height: 0; }
+    .right h2 { font-size: clamp(20px, 5vw, 30px); }
+    .right .scene { position: relative; width: 100%; max-width: 420px; height: 100%; min-height: 0; aspect-ratio: auto; }
+    .right .scene svg { position: absolute; inset: 0; }
+    .step-of, .tline { font-size: 16px; }
+    #result { display: none; overflow: auto; align-items: start; }
+    #result.show { display: flex; }
+    .res { display: grid; grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 8px; }
+    .score-box { gap: 1px; }
+    .score-box .title { font-size: 25px; white-space: normal; }
+    .score-box .stars { font-size: 26px; }
+    .score-box .total, .res.failed .total { font-size: 38px; }
+    .score-box .msg, .score-box .total small { font-size: 18px; }
+    .res.failed .fail-map { max-width: min(170px, 23dvh); }
+    .rows { gap: 4px; min-width: 0; }
+    .row { grid-template-columns: 24px minmax(0, 1fr) minmax(16px, .35fr) 48px 40px;
+      font-size: 14px; white-space: normal; gap: 4px; }
+    .row .ic { width: 24px; height: 22px; }
+    .row .pts, .tag { font-size: 12px; }
+    .tag { padding: 3px; }
+    .advice, .res-foot { font-size: 15px; }
+    .res-foot { flex-wrap: wrap; gap: 5px; }
+    .again { font-size: 17px; }
+  }
+  @media (orientation: landscape) and (max-height: 540px) {
+    .lobby { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: center; gap: 6px 12px; }
+    #idleCamera { grid-column: 1; grid-row: 1 / span 5; width: min(100%, 78dvh); }
+    .lobby > :not(#idleCamera) { grid-column: 2; margin: 0; }
+    #idle h1 { font-size: 24px; }
+    #washing.show { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); grid-template-rows: minmax(0, 1fr); }
+    #washing .left { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+    .left .panel { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+    .wash-camera, .wash-camera .camera-view, .map-box, .map-box svg { height: 100%; min-height: 0; }
+    .wash-camera { width: 100%; }
+    .map-box svg { max-height: none; }
+    .res { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  }
+</style>
+</head>
+<body>
+<div class="bubbles" id="bubbles" aria-hidden="true"></div>
+<header>
+  <div class="logo"><span id="logoMark" class="logo-mark"></span><span>뽀득<b>퀘스트</b></span></div>
+  <div class="meta">
+    <span class="clock" id="clock" hidden>120초</span>
+    <span class="conn" id="conn"><i></i><span id="connText">카메라 연결 대기</span></span>
+  </div>
+</header>
+
+<section class="screen show" id="idle" aria-labelledby="welcomeTitle">
+  <div class="lobby">
+    <h1 id="welcomeTitle">두 손 모두 펼쳐주세요</h1>
+    <div class="idle-camera" id="idleCamera">
+      <div class="camera-view" id="cameraView">
+        <canvas id="cameraCanvas" width="480" height="360" aria-label="내 카메라 미리보기와 손 추적선"></canvas>
+        <div class="camera-placeholder" id="cameraPlaceholder">카메라 연결 대기</div>
+        <div id="countdown" class="countdown" hidden aria-live="assertive"></div>
+      </div>
+    </div>
+    <div class="hand-status" aria-label="손 인식 상태">
+      <span id="leftHand">왼손 대기</span>
+      <span id="rightHand">오른손 대기</span>
+    </div>
+    <p class="ready-hint" id="readyHint" aria-live="polite">카메라가 연결되면 준비할 수 있어요.</p>
+    <div class="ready-meter" id="readyMeter" role="progressbar" aria-label="두 손 펼치기" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0">
+      <div class="track"><div id="readyFill"></div></div>
+      <span id="readyTime">0.0 / 3초</span>
+    </div>
+    <button class="again" id="cameraButton">카메라 켜기</button>
+  </div>
+</section>
+
+<section class="screen" id="washing" aria-labelledby="stepName">
+  <div class="left">
+    <section class="panel camera-panel">
+      <div class="camera-head"><h3>내 카메라</h3><span id="washTracking">손 인식 대기</span></div>
+      <div class="wash-camera" id="washCamera"></div>
+    </section>
+    <section class="panel map-panel">
+      <div class="map-head"><h3>남은 세균</h3><span><b id="leftCount">9</b>마리</span></div>
+      <div class="map-box" id="mapBox"></div>
+    </section>
+  </div>
+  <section class="panel right">
+    <div class="step-of" id="stepOf">1 / 6 단계</div>
+    <h2 id="stepName">손바닥을 비벼요</h2>
+    <p class="hint" id="stepHint" aria-live="polite"></p>
+    <div class="scene" id="scene"></div>
+    <div class="tbar"><div class="track"><div class="fill" id="tfill"></div></div></div>
+    <div class="tline" id="tline">0.0 / 10초</div>
+  </section>
+  <div class="toast" id="toast" role="status">세균 퇴치!</div>
+</section>
+
+<!-- 결과 -->
+<section class="screen" id="result">
+  <div class="res panel" id="res">
+    <div class="score-box">
+      <div class="title" id="resTitle">성공!</div>
+      <div class="stars" id="stars"></div>
+      <div class="total"><span id="total">0</span><small>점</small></div>
+      <div class="msg" id="msg"></div>
+      <div class="fail-map" id="failMap"></div>
+    </div>
+    <div class="rows" id="rows"></div>
+    <div class="advice" id="advice"></div>
+    <div class="res-foot">
+      <span id="resInfo"></span>
+      <button class="again" id="againBtn">다시 도전!</button>
+    </div>
+  </div>
+</section>
+
+<script>
+// 뽀득퀘스트 - 손 씻기 6단계 손 그림 (SVG, 입체감 있는 귀여운 스타일). game2.html에서 사용.
+// handScene(step, {still, mini, color}) → <svg> 문자열. step 1~6.
+(function () {
+  let U = 0;           // 그림마다 그라디언트 id가 겹치지 않게 하는 번호
+  function defs() {
+    return `<defs>
+      <radialGradient id="skinA${U}" cx=".45" cy=".4" r=".75">
+        <stop offset="0" stop-color="#fff5eb"/><stop offset=".65" stop-color="#ffe1cb"/><stop offset="1" stop-color="#f8ba99"/></radialGradient>
+      <radialGradient id="skinB${U}" cx=".45" cy=".4" r=".75">
+        <stop offset="0" stop-color="#fff1e4"/><stop offset=".65" stop-color="#ffdbc1"/><stop offset="1" stop-color="#f4b593"/></radialGradient>
+      <linearGradient id="nail${U}" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffc9cf"/></linearGradient>
+      <radialGradient id="bub${U}" cx=".35" cy=".3" r=".7">
+        <stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#e8f7ff" stop-opacity=".7"/>
+        <stop offset="1" stop-color="#9fd8ff" stop-opacity=".5"/></radialGradient>
+      <radialGradient id="bg${U}" cx=".5" cy=".35" r=".8">
+        <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9f0ff"/></radialGradient>
+      <filter id="sh${U}" x="-30%" y="-30%" width="160%" height="160%">
+        <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#c18767" flood-opacity=".16"/></filter>
+    </defs>`;
+  }
+
+  function hand(o) {
+    const {
+      x = 0, y = 0, rot = 0, s = 1, flip = false, k = "A",
+      curl = [0, 0, 0, 0], thumbRot = -38, thumbLen = 34, back = false, fist = false, opacity = 1,
+    } = o;
+    const angle = thumbRot * Math.PI / 180;
+    const tx = -34 + Math.sin(angle) * thumbLen;
+    const ty = 10 - Math.cos(angle) * thumbLen;
+    const fingers = [
+      { joint: -26, tip: -31, height: 67, width: 8.5 },
+      { joint: -10, tip: -12, height: 77, width: 8.9 },
+      { joint: 8, tip: 10, height: 70, width: 8.4 },
+      { joint: 25, tip: 31, height: 57, width: 7.5 },
+    ];
+    let outline = `M-17 66 C-19 51 -19 43 -26 34 C-33 28 ${tx - 8} ${ty + 20} ${tx - 8} ${ty + 3}
+      C${tx - 11} ${ty - 9} ${tx + 3} ${ty - 13} ${tx + 7} ${ty - 2}
+      C${tx + 11} ${ty + 12} -34 5 -32 -5 Q-31 -12 -34 -28`;
+    let details = "";
+    fingers.forEach(({ joint, tip, height, width }, i) => {
+      const top = -height + curl[i] * (height - 28) * .75;
+      const valley = -29 + (i === 3 ? 5 : i);
+      outline += ` C${joint - width} -36 ${tip - width} ${top + 16} ${tip - width} ${top + 8}
+        C${tip - width} ${top - 5} ${tip + width} ${top - 6} ${tip + width} ${top + 7}
+        C${tip + width} ${top + 17} ${joint + width} -41 ${joint + width} ${valley}
+        ${i < 3 ? `Q${joint + width + 1.1} ${valley + 4} ${fingers[i + 1].joint - fingers[i + 1].width} -32` : ""}`;
+      if (back) {
+        details += `<path d="M${tip - 4.9} ${top + 8} Q${tip - 4} ${top + 2} ${tip} ${top + 2}
+          Q${tip + 5} ${top + 2} ${tip + 5} ${top + 8} L${tip + 4.7} ${top + 14}
+          Q${tip} ${top + 17} ${tip - 4.6} ${top + 14} Z" fill="url(#nail${U})" stroke="#f0a7a0" stroke-width=".8"/>
+          <path d="M${joint - 4} ${top + 27} q4 -3 8 0" fill="none" opacity=".45"/>`;
+      } else {
+        details += `<path d="M${joint - 4} ${top + 23} q4 2 8 0 M${joint - 4} ${valley - 7} q4 2 8 0" fill="none" opacity=".46"/>`;
+      }
+    });
+    outline += " C35 -11 35 12 28 29 C23 41 22 51 23 65 Q3 72 -17 66 Z";
+    if (fist) {
+      outline = "M-18 65 Q-18 44 -24 34 C-37 26 -43 6 -38 -13 Q-36 -25 -26 -26 Q-20 -38 -9 -31 Q1 -41 12 -31 Q26 -35 32 -22 Q43 -17 39 -4 Q39 23 27 33 Q21 47 23 65 Q3 72 -18 65Z";
+      details = '<path d="M-27 -25 Q-23 -14 -24 -7 M-9 -30 Q-5 -21 -8 -8 M12 -30 Q16 -20 12 -8 M33 -21 Q34 -12 30 -4 M-32 9 Q-13 -2 5 13 Q9 24 -5 25 L-21 20" fill="none"/>';
+    } else if (back) {
+      details += `<path d="M${tx - 4} ${ty + 11} q-4 -9 1 -13 q7 -3 9 8 q-1 6 -7 5 Z" fill="url(#nail${U})" stroke-width=".8"/>
+        <path d="M-20 -22 Q-16 -1 -8 37 M-5 -23 Q-3 9 1 36 M10 -19 Q9 11 9 36 M23 -15 Q18 17 13 37" fill="none" opacity=".36"/>
+        <path d="M-19 42 Q-2 46 19 42" fill="none" opacity=".24"/>`;
+    } else {
+      details += '<path d="M-30 0 C-8 2 -6 22 -12 38 M-24 -12 Q-4 -14 18 -24 M-12 13 Q6 -4 27 -8 M-16 43 Q-2 47 18 42" fill="none" opacity=".78"/>';
+    }
+    const fill = `url(#skin${back ? "B" : k}${U})`;
+    return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${(flip ? -s : s) * 1.08} ${s})" opacity="${opacity}" filter="url(#sh${U})">
+      <path d="${outline}" fill="${fill}" stroke="${back ? "#e1a17f" : "#e7a07c"}" stroke-width="1.35" stroke-linejoin="round"/>
+      <g stroke="${back ? "#d98a63" : "#e4a17e"}" stroke-width="1.15" stroke-linecap="round">${details}</g></g>`;
+  }
+
+  const anim = (cls, inner, origin) =>
+    `<g class="${cls}"${origin ? ` style="transform-origin:${origin}"` : ""}>${inner}</g>`;
+
+  const bubbles = (pts) => pts.map(([x, y, r]) =>
+    `<g class="bub"><circle cx="${x}" cy="${y}" r="${r}" fill="url(#bub${U})" stroke="#b9e3ff" stroke-width="1.2"/>` +
+    `<ellipse cx="${x - r * 0.35}" cy="${y - r * 0.4}" rx="${r * 0.28}" ry="${r * 0.18}" fill="#fff"/></g>`).join("");
+
+  const arrow = (d) => `<path d="${d}" fill="none" stroke="#2a9df4" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`;
+
+  function germ(x, y, r, color, i) {
+    const bumps = 7;
+    const point = (angle, radius) => `${(Math.cos(angle) * radius).toFixed(1)} ${(Math.sin(angle) * radius).toFixed(1)}`;
+    let outline = `M${point(-Math.PI / 2, 17)}`;
+    for (let j = 0; j < bumps; j++) {
+      const step = 2 * Math.PI / bumps;
+      const angle = -Math.PI / 2 + j * step;
+      const tip = angle + step * .49;
+      const radius = 21 + ((i + j) % 3 === 0 ? 2.5 : 0);
+      outline += ` Q${point(angle + step * .24, 17)} ${point(angle + step * .35, 20)}
+        Q${point(tip, radius + 1)} ${point(angle + step * .67, 20)}
+        Q${point(angle + step * .78, 17)} ${point(angle + step, 17)}`;
+    }
+    const trident = i % 3 === 1 ? `<g transform="translate(19 -2) rotate(19)" stroke="#9c6534" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 19 V-13 M-6 -10 V-4 Q-6 0 0 0 Q6 0 6-4 V-10" fill="none"/>
+      <path d="M-8 -9 l2 -5 2 5 M-2 -12 l2 -5 2 5 M4 -9 l2 -5 2 5" fill="#ffdb72"/>
+      <circle cy="9" r="3" fill="${color}"/>
+    </g>` : "";
+    return `<g transform="translate(${x} ${y}) scale(${r / 20})" class="germ-character">
+      <g class="germ-bob" style="animation-delay:${-i * .37}s">
+        ${trident}
+        <path d="${outline}Z" fill="${color}" stroke="#675079" stroke-width="1.5"/>
+        <ellipse cx="-7" cy="-11" rx="6" ry="2.9" fill="#fff" opacity=".36" transform="rotate(-15 -7 -11)"/>
+        <path d="M-12 -5 Q-6 -5 -2 -1 Q-4 5 -8 4 Q-12 3 -12 -5Z M2 -1 Q6 -5 12 -5 Q12 3 8 4 Q4 5 2 -1Z" fill="#fff8ef"/>
+        <path d="M-12 -6 Q-8 -6 -3 -2 M3 -2 Q8 -6 12 -6" fill="none" stroke="#5a426b" stroke-width="1.6" stroke-linecap="round"/>
+        <ellipse cx="-6.7" cy=".4" rx="1.7" ry="2.4" fill="#453051"/>
+        <ellipse cx="6.7" cy=".4" rx="1.7" ry="2.4" fill="#453051"/>
+        <ellipse cx="-11" cy="6" rx="2.7" ry="1.3" fill="#ed719d" opacity=".5"/>
+        <ellipse cx="11" cy="6" rx="2.7" ry="1.3" fill="#ed719d" opacity=".5"/>
+        <path d="M-5 9 Q0 11 6 7 Q4 14 -2 12Z" fill="#654071"/>
+        <path d="M1 10 l3 -1 -1 2Z" fill="#fff8ef"/>
+      </g></g>`;
+  }
+
+  function poseHand(outline, tone, folds = "", extras = "") {
+    return `<g>
+      <path d="${outline}" fill="url(#skin${tone}${U})" stroke="#de9e84" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="${folds}" fill="none" stroke="#d99076" stroke-width="1.35" stroke-linecap="round" opacity=".75"/>
+      ${extras}
+    </g>`;
+  }
+
+  const SCENES = {
+    // 1. 손바닥끼리 맞대고 앞뒤로 비빈다.
+    1: () =>
+      hand({ x: 174, y: 141, rot: -52, s: .99, flip: true, thumbRot: -34, thumbLen: 39 }) +
+      anim("a-palm-rub", hand({ x: 140, y: 151, rot: 24, s: 1.01, flip: true, back: true, thumbRot: -25, thumbLen: 37 })) +
+      arrow("M91 127 L108 93 M98 97 L108 93 L111 104 M89 116 L91 127 L102 123"),
+
+    // 2. 편 손의 손등 위로 반대 손바닥을 움직인다.
+    2: () =>
+      hand({ x: 146, y: 134, rot: 51, s: 1.06, flip: true, back: true, thumbRot: -43, thumbLen: 42 }) +
+      anim("a-diagonal", poseHand(
+        "M198 218 Q179 231 155 228 L138 198 Q128 193 115 178 Q101 164 98 151 L94 133 Q91 123 98 119 Q104 115 110 121 L108 114 Q105 104 114 101 Q122 98 128 108 Q127 98 136 96 Q144 95 149 105 Q151 99 158 101 Q169 105 173 126 L178 147 Q181 164 174 177Z",
+        "A",
+        "M110 121 L119 148 M128 108 L137 139 M149 105 L156 133 M109 157 Q123 167 129 180 M138 199 Q152 200 163 192",
+      )) +
+      arrow("M204 173 L230 195 M207 184 L204 173 L215 173 M219 195 L230 195 L227 184"),
+
+    // 3. 손바닥을 마주 대고 왼쪽을 향한 손가락 사이에 손가락을 끼운다.
+    3: () =>
+      poseHand(
+        "M249 148 Q244 171 227 191 L209 185 Q193 196 175 191 Q159 187 144 177 L91 160 Q78 157 80 149 Q82 141 94 144 L121 151 L85 132 Q74 127 79 119 Q84 112 95 118 L126 131 L92 108 Q83 102 88 95 Q93 89 103 95 L135 116 L111 90 Q103 82 109 77 Q116 72 125 80 L160 109 Q177 107 192 128 Q213 141 249 148Z",
+        "B",
+        "M122 151 L140 157 M126 131 L141 139 M135 116 Q151 124 158 135 M205 174 Q217 173 225 162",
+      ) +
+      anim("a-small", hand({
+        x: 160, y: 148, rot: -49, s: .94, flip: true, back: true,
+        curl: [.10,.20,.12,.17], thumbRot: -40, thumbLen: 43,
+      })) +
+      arrow("M89 186 L117 204 M91 196 L89 186 L100 186 M106 205 L117 204 L113 194"),
+
+    // 4. 양손을 수평으로 맞잡고 구부린 손가락을 맞물린다.
+    4: () =>
+      poseHand(
+        "M251 119 Q261 129 254 154 Q250 168 239 172 L219 169 Q200 182 176 181 Q156 178 146 168 L125 151 Q115 143 122 136 Q127 131 133 133 L155 142 L166 128 Q160 123 151 122 L129 119 Q119 117 120 109 Q122 102 132 104 L157 107 Q176 103 192 111 L221 118Z",
+        "B",
+        "M166 128 Q178 133 185 142 M190 148 Q201 153 212 149 M211 165 Q224 167 233 160",
+      ) +
+      anim("a-small", poseHand(
+        "M52 128 Q58 121 70 121 L94 121 Q109 114 126 117 L158 124 Q177 128 185 135 Q190 141 186 146 Q197 146 198 153 Q199 159 192 162 Q198 170 190 175 Q192 183 181 187 L157 190 Q139 191 123 187 Q107 185 91 174 L66 181 Q55 183 50 172 Q44 151 52 128Z",
+        "A",
+        "M154 139 Q169 142 186 146 M161 156 Q176 159 192 162 M159 173 Q173 175 190 175 M95 161 Q104 164 111 170",
+      )) +
+      arrow("M123 207 H177 M132 200 L123 207 L132 214 M168 200 L177 207 L168 214"),
+
+    // 5. 손가락을 편 손의 엄지만 반대 손으로 잡고 돌려 문지른다.
+    5: () =>
+      hand({ x: 125, y: 143, rot: 27, s: 1.00, flip: true, thumbRot: -42, thumbLen: 40 }) +
+      anim("a-twist", poseHand(
+        "M219 222 Q201 235 179 230 L162 207 Q149 202 139 193 L126 181 Q119 174 123 167 Q129 160 139 164 L153 170 Q151 157 154 146 Q155 135 163 133 Q170 132 175 142 Q174 132 182 132 Q190 132 194 142 Q195 135 202 139 Q210 143 214 155 Q225 162 224 178 L223 196Z",
+        "B",
+        "M175 142 L180 155 M194 142 L197 154 M139 164 Q150 170 153 177 M161 204 Q178 210 191 203",
+      ), "166px 165px") +
+      arrow("M222 107 C241 110 247 133 232 143 M232 133 L232 143 L242 142"),
+
+    // 6. 모은 반대쪽 손끝을 편 손바닥에 대고 돌려 문지른다.
+    6: () =>
+      hand({ x: 144, y: 146, rot: 48, s: 1.05, thumbRot: -29, thumbLen: 43 }) +
+      anim("a-circle-s", poseHand(
+        "M209 221 Q193 231 170 232 L160 211 Q145 201 135 187 C129 178 124 162 120 153 Q116 143 124 138 Q131 134 137 143 Q132 132 141 127 Q150 123 155 135 Q151 123 160 120 Q169 118 174 131 Q171 121 180 121 Q189 123 193 138 L199 156 Q205 170 203 185 Q202 198 209 221Z",
+        "B",
+        "M137 143 L146 162 M155 135 L165 155 M174 131 L183 151 M131 170 Q143 177 151 176 M157 199 Q172 201 185 197",
+      )) +
+      arrow("M223 143 C240 148 245 167 229 176 M229 166 L229 176 L239 176"),
+  };
+
+  const MAP_SPOTS = [
+    ["1", 1, 92, 157], ["2-left", 2, 377, 142], ["2-right", 2, 505, 142],
+    ["3", 3, 76, 105], ["4", 4, 506, 92],
+    ["5-left", 5, 133, 127], ["5-right", 5, 167, 140],
+    ["6-left", 6, 98, 72], ["6-right", 6, 206, 72],
+  ];
+  window.handMap = function (colors, opts = {}) {
+    U += 1;
+    const cls = opts.still ? " still" : "";
+    const germs = MAP_SPOTS.map(([key, step, x, y], index) => `<g class="map-germ" id="${opts.idPrefix || "map"}germ${key}" data-step="${step}" data-germ="${key}">
+        <circle class="ring" cx="${x}" cy="${y}" r="23" fill="none" stroke="#197a66" stroke-width="3" stroke-dasharray="6 5"/>
+        <g class="body">${germ(x, y, 15, colors[step - 1], index)}</g>
+        <g class="sparkle" transform="translate(${x} ${y})"><path d="M0 -16 L4 -4 L16 0 L4 4 L0 16 L-4 4 L-16 0 L-4 -4 Z" fill="#ffe176" stroke="#c58c25" stroke-width="1.5"/></g>
+      </g>`).join("");
+    return `<svg class="hand-scene hand-map${cls}" viewBox="0 0 590 253" role="img" aria-label="양손의 손바닥과 손등에 붙은 세균">
+      ${defs()}
+      <rect x="8" y="7" width="281" height="239" rx="23" fill="#ebf8ff"/>
+      <rect x="301" y="7" width="281" height="239" rx="23" fill="#f4edff"/>
+      ${hand({ x: 83, y: 137, s: 1.01, flip: true })}
+      ${hand({ x: 218, y: 137, s: 1.01 })}
+      ${hand({ x: 371, y: 137, s: 1.01, back: true })}
+      ${hand({ x: 506, y: 137, s: 1.01, flip: true, back: true })}
+      <g text-anchor="middle" fill="#5c7a99">
+        <text x="148" y="37" font-size="24">손바닥</text><text x="441" y="37" font-size="24">손등</text>
+        <text x="83" y="230" font-size="20">왼손</text><text x="218" y="230" font-size="20">오른손</text>
+        <text x="371" y="230" font-size="20">왼손</text><text x="506" y="230" font-size="20">오른손</text>
+      </g>
+      ${germs}
+    </svg>`;
+  };
+
+  window.handLogo = function () {
+    U += 1;
+    return `<svg viewBox="0 0 64 64" aria-hidden="true">${defs()}
+      <rect x="1" y="1" width="62" height="62" rx="19" fill="#2a9df4"/>
+      ${hand({ x: 31, y: 36, rot: -13, s: .32, flip: true })}
+      <path d="M48 9 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z" fill="#fbe47e"/>
+    </svg>`;
+  };
+
+  window.handScene = function (step, opts = {}) {
+    const f = SCENES[step];
+    if (!f) return "";
+    U += 1;
+    const color = opts.color || "#8bd34e";
+    const still = opts.still ? " still" : "";
+    const extras = opts.mini ? "" :
+      bubbles([[64, 222, 11], [262, 214, 10], [30, 186, 7], [234, 244, 6], [150, 20, 6]]) +
+      germ(262, 40, 17, color, 0) + germ(38, 42, 14, color, 1);
+    const bg = opts.mini ? "" : `<rect width="300" height="260" rx="22" fill="url(#bg${U})"/>`;
+    return `<svg class="hand-scene${still}" viewBox="0 0 300 260" role="img" aria-label="${step}단계 동작 그림">` +
+      `${defs()}${bg}${extras}${f()}</svg>`;
+  };
+
+  window.HAND_SCENE_CSS = `
+    .hand-scene .a-circle   { animation: hs-circle 1.1s linear infinite; }
+    .hand-scene .a-circle-s { animation: hs-circle-s 0.9s linear infinite; }
+    .hand-scene .a-palm-rub { animation: hs-palm-rub 0.8s ease-in-out infinite alternate; }
+    .hand-scene .a-side     { animation: hs-side 0.8s ease-in-out infinite alternate; }
+    .hand-scene .a-twist    { animation: hs-twist 0.9s ease-in-out infinite alternate; }
+    .hand-scene .a-diagonal { animation: hs-diagonal .8s ease-in-out infinite alternate; }
+    .hand-scene .a-small    { animation: hs-small .8s ease-in-out infinite alternate; }
+    .hand-scene .bub        { animation: hs-bub 2.4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+    .hand-scene .germ-bob   { animation: hs-germ 1.2s ease-in-out infinite alternate; }
+    .hand-scene.still *     { animation: none !important; }
+    .hand-map .map-germ .ring    { opacity: 0; }
+    .hand-map .map-germ .sparkle { opacity: 0; }
+    .hand-map .map-germ.cur .ring { opacity: 1; animation: hs-ring 1.2s linear infinite; transform-box: fill-box; transform-origin: center; }
+    .hand-map .map-germ.cur .body { animation: hs-shake .3s linear infinite; transform-box: fill-box; transform-origin: center; }
+    .hand-map .map-germ.gone .body, .hand-map .map-germ.gone .badge { animation: hs-pop .5s ease-in forwards; transform-box: fill-box; transform-origin: center; }
+    .hand-map .map-germ.gone .sparkle { animation: hs-spark 1.2s ease-out forwards; }
+    .hand-map.still .map-germ.gone .body, .hand-map.still .map-germ.gone .badge { opacity: 0; }
+    @keyframes hs-circle   { 0%{transform:translate(9px,0)} 25%{transform:translate(0,9px)} 50%{transform:translate(-9px,0)} 75%{transform:translate(0,-9px)} 100%{transform:translate(9px,0)} }
+    @keyframes hs-circle-s { 0%{transform:translate(3px,0)} 25%{transform:translate(0,3px)} 50%{transform:translate(-3px,0)} 75%{transform:translate(0,-3px)} 100%{transform:translate(3px,0)} }
+    @keyframes hs-palm-rub { from{transform:translate(-3px,6px)} to{transform:translate(3px,-6px)} }
+    @keyframes hs-side     { from{transform:translateX(-10px)} to{transform:translateX(8px)} }
+    @keyframes hs-twist    { from{transform:rotate(-22deg)} to{transform:rotate(22deg)} }
+    @keyframes hs-diagonal { from{transform:translate(-4px,-3px)} to{transform:translate(4px,3px)} }
+    @keyframes hs-small    { from{transform:translateX(-2px)} to{transform:translateX(2px)} }
+    @keyframes hs-bub      { to{transform:scale(1.2) translateY(-3px)} }
+    @keyframes hs-ring  { to { transform: rotate(360deg); } }
+    @keyframes hs-shake { 25%{transform:translateX(-3px) rotate(-6deg)} 75%{transform:translateX(3px) rotate(6deg)} }
+    @keyframes hs-pop   { 40%{transform:scale(1.35);opacity:1} 100%{transform:scale(0);opacity:0} }
+    @keyframes hs-spark { 0%{opacity:0;transform:scale(.2)} 40%{opacity:1;transform:scale(1.2) rotate(30deg)} 100%{opacity:0;transform:scale(.6) rotate(90deg)} }
+    @keyframes hs-germ     { from{transform:translateY(-3px) rotate(-6deg)} to{transform:translateY(3px) rotate(6deg)} }
+  `;
+})();
+
+</script>
+<script>
+/* ===================== 설정 ===================== */
+const params = new URLSearchParams(location.search);
+const WS_URL = params.get("ws") || (location.protocol === "file:"
+  ? "ws://localhost:8765" : (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+const STEPS = [
+  "손바닥을 비벼요", "손등을 문질러요", "손깍지를 끼고 비벼요",
+  "손가락을 걸고 문질러요", "엄지를 돌려 문질러요", "손톱으로 손바닥을 문질러요",
+];
+const STEP_HEX = ["#8bd34e", "#b67cf0", "#ff8fb1", "#ffb347", "#4fc3c8", "#f26d6d"];
+const BILATERAL = new Set([2, 5, 6]);
+const TOTAL_GERMS = 9;
+const ROUND_TIME_SECONDS = 120;
+const HAND_LINKS = [
+  [0,1], [1,2], [2,3], [3,4], [0,5], [5,6], [6,7], [7,8], [5,9], [9,10], [10,11], [11,12],
+  [9,13], [13,14], [14,15], [15,16], [13,17], [17,18], [18,19], [19,20], [0,17],
+];
+const $ = id => document.getElementById(id);
+const camera = $("cameraView");
+const previewContext = $("cameraCanvas").getContext("2d");
+let queuedPreview = null, decoding = false, previewVersion = 0, trackingOverlay = null;
+let curScreen = "idle", shownResultKey = null, sceneStep = -1, resultTimer = null;
+
+function buildStatic() {
+  const css = document.createElement("style");
+  css.textContent = HAND_SCENE_CSS;
+  document.head.appendChild(css);
+  const b = document.getElementById("bubbles");
+  for (let i = 0; i < 16; i++) {
+    const s = document.createElement("span");
+    const size = 14 + Math.random() * 46;
+    Object.assign(s.style, { left: Math.random() * 100 + "vw", width: size + "px", height: size + "px",
+      animationDuration: 8 + Math.random() * 10 + "s", animationDelay: -Math.random() * 15 + "s" });
+    b.appendChild(s);
+  }
+  $("logoMark").innerHTML = handLogo();
+  resetMap();
+}
+
+function resetMap() {
+  $("mapBox").innerHTML = handMap(STEP_HEX);
+}
+
+function show(id) {
+  if (curScreen === id) return;
+  document.querySelectorAll(".screen").forEach(el => el.classList.toggle("show", el.id === id));
+  if (id === "idle" || id === "washing") {
+    $(id === "idle" ? "idleCamera" : "washCamera").appendChild(camera);
+  }
+  curScreen = id;
+}
+
+function setText(element, value) {
+  if (element.textContent !== value) element.textContent = value;
+}
+
+function renderPreparation(prepare) {
+  const statuses = prepare?.hands || ["missing", "missing"];
+  const progress = prepare?.progress || 0;
+  const readyCount = statuses.filter(status => status === "ready").length;
+  const countdown = prepare?.countdown;
+  [["leftHand", "왼손", statuses[1]], ["rightHand", "오른손", statuses[0]]].forEach(([id, label, status]) => {
+    const badge = $(id);
+    badge.classList.toggle("ready", status === "ready");
+    setText(badge, label + (status === "ready" ? " 준비 완료" : status === "missing" ? " 대기" : " 확인 중"));
+  });
+  const hint = !prepare ? "카메라가 연결되면 준비할 수 있어요."
+    : countdown ? "그 자세를 유지해주세요."
+    : readyCount === 2 ? "그대로 3초간 유지해주세요."
+    : statuses.includes("missing") || statuses.includes("frame") ? "두 손을 화면 안에 넣어주세요."
+    : statuses.includes("unclear") ? "두 손을 카메라에 조금 더 가까이 보여주세요."
+    : statuses.includes("face") ? "손바닥이 카메라를 향하게 해주세요."
+    : "손가락을 활짝 펴주세요.";
+  setText($("readyHint"), hint);
+  $("readyFill").classList.toggle("empty", progress === 0);
+  $("readyFill").style.width = (progress * 100) + "%";
+  $("readyMeter").setAttribute("aria-valuenow", (progress * 3).toFixed(1));
+  setText($("readyTime"), (progress * 3).toFixed(1) + " / 3초");
+  $("countdown").hidden = !countdown;
+  setText($("countdown"), countdown || "");
+}
+
+function queuePreview(jpeg) {
+  if (curScreen === "result") return;
+  queuedPreview = jpeg;
+  if (!decoding) drawNextPreview();
+}
+
+async function drawNextPreview() {
+  if (!queuedPreview) return;
+  decoding = true;
+  const jpeg = queuedPreview;
+  queuedPreview = null;
+  const version = previewVersion;
+  let picture;
+  try {
+    picture = await createImageBitmap(jpeg);
+    if (version !== previewVersion || curScreen === "result") return;
+    const { canvas } = previewContext;
+    if (canvas.width !== picture.width || canvas.height !== picture.height) {
+      canvas.width = picture.width;
+      canvas.height = picture.height;
+    }
+    previewContext.drawImage(picture, 0, 0);
+    if (trackingOverlay && performance.now() - trackingOverlay.time < 240) drawTracking(canvas);
+    if (!camera.classList.contains("live")) camera.classList.add("live");
+  } catch (error) {
+    // A missed frame can be replaced immediately by the latest one.
+  } finally {
+    picture?.close();
+    decoding = false;
+    if (queuedPreview) drawNextPreview();
+  }
+}
+
+function drawTracking(canvas) {
+  const { hands, prepare } = trackingOverlay;
+  for (const [side, hand] of hands.entries()) {
+    if (!hand) continue;
+    const color = !prepare || prepare.hands[side] === "ready" ? "#73f3b4" : "#ffd78a";
+    const point = index => [hand[index][0] * canvas.width, hand[index][1] * canvas.height];
+    previewContext.beginPath();
+    for (const [a, b] of HAND_LINKS) {
+      previewContext.moveTo(...point(a));
+      previewContext.lineTo(...point(b));
+    }
+    previewContext.lineCap = "round";
+    previewContext.strokeStyle = "#112521";
+    previewContext.lineWidth = 4;
+    previewContext.stroke();
+    previewContext.strokeStyle = color;
+    previewContext.lineWidth = 2;
+    previewContext.stroke();
+    previewContext.beginPath();
+    hand.forEach((_, j) => {
+      const [x, y] = point(j);
+      const radius = j > 0 && j % 4 === 0 ? 3 : 2;
+      previewContext.moveTo(x + radius, y);
+      previewContext.arc(x, y, radius, 0, Math.PI * 2);
+    });
+    previewContext.fillStyle = color;
+    previewContext.fill();
+  }
+}
+
+function clearPreview(message) {
+  previewVersion += 1;
+  queuedPreview = null;
+  trackingOverlay = null;
+  previewContext.clearRect(0, 0, previewContext.canvas.width, previewContext.canvas.height);
+  camera.classList.remove("live");
+  setText($("cameraPlaceholder"), message);
+}
+
+function renderGerms(cleared, required) {
+  let notice = "";
+  $("mapBox").querySelectorAll(".map-germ").forEach(germ => {
+    const gone = cleared.has(germ.dataset.germ);
+    if (gone && !germ.classList.contains("gone")) {
+      if (germ.dataset.germ === required + "-left") notice = "이제 반대쪽 손!";
+      else if (!notice) notice = "세균 퇴치!";
+    }
+    germ.classList.toggle("gone", gone);
+    germ.classList.toggle("cur", !gone && Number(germ.dataset.step) === required);
+  });
+  setText($("leftCount"), String(TOTAL_GERMS - cleared.size));
+  if (notice) popToast(notice);
+}
+
+function render(s) {
+  const clock = $("clock");
+  const left = s.time_left ?? s.time_limit ?? ROUND_TIME_SECONDS;
+  clock.hidden = s.phase === "idle";
+  setText(clock, Math.ceil(left) + "초");
+  clock.classList.toggle("low", s.phase === "washing" && left <= 15);
+
+  trackingOverlay = s.hands ? { hands: s.hands, prepare: s.prepare, time: performance.now() } : null;
+  if (s.phase === "idle") {
+    clearTimeout(resultTimer);
+    resultTimer = null;
+    if (curScreen !== "idle") {
+      resetMap();
+      sceneStep = -1;
+    }
+    shownResultKey = null;
+    show("idle");
+    renderPreparation(s.prepare);
+    return;
+  }
+  $("countdown").hidden = true;
+  if (s.phase === "finished" && s.result) {
+    if (s.result.success && curScreen === "washing") {
+      if (resultTimer === null) {
+        renderGerms(new Set(s.result.germs_done || []), 0);
+        $("tfill").style.width = "100%";
+        const goal = s.step_goal || 6;
+        setText($("tline"), `${goal.toFixed(1)} / ${goal}초`);
+        resultTimer = setTimeout(() => {
+          resultTimer = null;
+          showResult(s.result);
+        }, 550);
+      }
+    } else showResult(s.result);
+    return;
+  }
+
+  show("washing");
+  const required = s.required_step || 1;
+  const cleared = new Set(s.germs_done || []);
+  renderGerms(cleared, required);
+  const seen = s.hand_count ?? (s.hands || []).filter(Boolean).length;
+  setText($("washTracking"), demo ? "데모" : seen ? `손 ${seen}/2 인식` : "손 인식 대기");
+  setText($("stepOf"), `${required} / 6 단계`);
+  setText($("stepName"), STEPS[required - 1]);
+  if (sceneStep !== required) {
+    sceneStep = required;
+    $("scene").innerHTML = handScene(required, { color: STEP_HEX[required - 1] });
+  }
+  const wrong = s.tracking && s.step > 0 && s.step !== required;
+  $("scene").classList.toggle("wrong", wrong);
+  let handHint = "";
+  if (BILATERAL.has(required)) {
+    handHint = cleared.has(required + "-left") ? "이제 반대쪽 손!" : "왼손부터 씻어요.";
+  }
+  setText($("stepHint"), s.tracking === false && !s.counting ? "손을 다시 보여주세요."
+    : handHint ? handHint
+    : wrong ? "그림의 동작을 따라 해주세요."
+    : s.counting ? "좋아요, 계속해주세요." : "그림처럼 따라 해요.");
+  const seconds = s.step_time || 0;
+  const goal = s.step_goal || s.min_sec || 10;
+  $("tfill").style.width = Math.min(seconds / goal, 1) * 100 + "%";
+  setText($("tline"), `${seconds.toFixed(1)} / ${goal}초`);
+}
+
+let toastTimer = null;
+function popToast(message) {
+  const el = document.getElementById("toast");
+  setText(el, message);
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 900);
+}
+
+function showResult(r) {
+  const key = JSON.stringify(r);
+  if (shownResultKey === key) return;
+  shownResultKey = key;
+  show("result");
+  const res = document.getElementById("res");
+  res.classList.toggle("failed", !r.success);
+  const title = document.getElementById("resTitle");
+  title.textContent = r.success ? "성공! 세균 퇴치!" : (r.reason === "left" ? "앗, 손을 뺐어요!" : "앗, 시간 초과!");
+  title.classList.toggle("fail", !r.success);
+  document.getElementById("stars").innerHTML = r.success
+    ? [0, 1, 2].map(i => `<span class="${i < r.stars ? "" : "off"}">★</span>`).join("") : "";
+  document.getElementById("msg").textContent = r.success
+    ? ["", "성공! 조금 더 빠르게 해볼까?", "잘했어요!", "완벽해요! 손 씻기 왕!"][r.stars]
+    : `세균이 ${TOTAL_GERMS - (r.germs_done || []).length}마리 남았어요`;
+  // 실패하면 남은 세균이 붙은 손 그림을 보여줌
+  const fm = document.getElementById("failMap");
+  if (!r.success) {
+    fm.innerHTML = handMap(STEP_HEX, { idPrefix: "fail", still: true });
+    (r.germs_done || []).forEach(key => $("failgerm" + key).classList.add("gone"));
+  } else fm.innerHTML = "";
+
+  const totalEl = document.getElementById("total");
+  let v = 0;
+  const tick = setInterval(() => {
+    v = Math.min(r.total, v + Math.max(1, Math.ceil(r.total / 30)));
+    totalEl.textContent = v;
+    if (v >= r.total) clearInterval(tick);
+  }, 30);
+
+  const label = { done: "퇴치", short: "부족", missing: "못 함" };
+  const color = { done: "var(--good)", short: "var(--warn)", missing: "var(--bad)" };
+  document.getElementById("rows").innerHTML = r.steps.map(x => `
+    <div class="row">
+      <span class="ic">${handScene(x.step, { still: true, mini: true })}</span>
+      <span>${x.step}. ${x.name}</span>
+      <div class="bar"><div data-w="${x.ratio * 100}" style="background:${color[x.status]}"></div></div>
+      <span class="pts">${x.status === "done" ? (x.took != null ? x.took + "초 걸림" : "") : x.sec + "초"}</span>
+      <span class="tag ${x.status}">${label[x.status]}</span>
+    </div>`).join("");
+  requestAnimationFrame(() => setTimeout(() => {
+    document.querySelectorAll(".row .bar div").forEach(d => d.style.width = d.dataset.w + "%");
+  }, 50));
+
+  const next = r.steps.find(x => x.status !== "done");
+  document.getElementById("advice").innerHTML = r.success
+    ? `🎉 ${r.time_limit ?? ROUND_TIME_SECONDS}초 중 <b>${r.duration}초</b> 만에 6단계를 모두 끝냈어요!`
+    : `🦠 <b>${next.step}단계 ${next.name}</b>부터 다시 연습해 봐요.`;
+  document.getElementById("resInfo").textContent = `씻은 시간 ${r.duration}초 · 끝낸 단계 ${r.done_count}/6`;
+}
+
+/* ===================== 연결 ===================== */
+let ws = null;
+function setConn(on, text) {
+  document.getElementById("conn").classList.toggle("on", on);
+  setText($("connText"), text || (on ? "카메라 연결됨" : "연결 대기"));
+}
+const demo = null;
+buildStatic();
+</script>
+<script type="module" src="./mobile.mjs"></script>
+</body></html>
