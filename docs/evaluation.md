@@ -13,7 +13,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe desktop/evaluate.py --condition A --models lstm rf --dir data/campus/paired
 ~~~
 
-카메라별로 노트북과 RealSense 결과가 따로 출력된다. 제공된 p1·p2의 영상 40개를 평가한다. 발표에 사용한 60개 전체의 수치는 [평가 엑셀](../evidence/benchmark.xlsx)에서 확인할 수 있다.
+카메라별로 노트북과 RealSense 결과가 따로 출력된다. 제공된 p1·p2·p3의 영상 60개를 평가한다. 발표에 사용한 60개 전체의 수치는 [평가 엑셀](../evidence/benchmark.xlsx)에서 확인할 수 있다.
 
 ## 2. 학습 데이터 비교
 

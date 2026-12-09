@@ -7,7 +7,7 @@
 다음 명령으로 웹앱을 엽니다.
 
 ```bash
-python -m http.server 8000 --bind 127.0.0.1 --directory mobile
+python mobile/serve.py
 ```
 
 1. 같은 컴퓨터의 브라우저에서 [로컬 게임 열기](http://localhost:8000/)를 선택합니다.
